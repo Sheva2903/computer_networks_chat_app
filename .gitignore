@@ -143,6 +143,9 @@ cython_debug/
 *~
 .DS_Store
 
+# GitHub specific
+.github/prompts/
+
 # Project specific
 # Uncomment if you don't want to track cookies
 # cookies.txt
