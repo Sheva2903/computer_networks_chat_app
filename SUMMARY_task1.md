@@ -33,6 +33,70 @@ openspec/changes/2025-11-01-add-cookie-access-control/
         └── spec.md      # Detailed requirements and scenarios
 ```
 
+┌─────────────────────────────────────────────────────────────┐
+│ 1. User submits form: POST /login                           │
+│    Body: username=admin&password=password                   │
+└────────────────────┬────────────────────────────────────────┘
+                     │
+                     ▼
+┌─────────────────────────────────────────────────────────────┐
+│ 2. HttpAdapter.handle_client() receives request             │
+│    - Reads headers                                          │
+│    - Extracts body based on Content-Length                  │
+└────────────────────┬────────────────────────────────────────┘
+                     │
+                     ▼
+┌─────────────────────────────────────────────────────────────┐
+│ 3. Request.prepare(msg, routes, body_data)                  │
+│    - Parses: method='POST', path='/login'                   │
+│    - Calls parse_form_body(body_data)                       │
+│      → self.body = {'username': 'admin', 'password': '...'} │
+│    - Looks up: self.hook = routes[('POST', '/login')]       │
+│      → self.hook = <function login>                         │
+└────────────────────┬────────────────────────────────────────┘
+                     │
+                     ▼
+┌─────────────────────────────────────────────────────────────┐
+│ 4. HttpAdapter calls the hook                               │
+│    handler_result = req.hook(req.body)                      │
+│    # This executes: login({'username': 'admin', ...})       │
+└────────────────────┬────────────────────────────────────────┘
+                     │
+                     ▼
+┌─────────────────────────────────────────────────────────────┐
+│ 5. login() function in start_sampleapp.py                   │
+│    - Validates credentials                                  │
+│    - Returns: {'status': 200, 'cookies': {'auth': 'true'},  │
+│                'content_path': '/index.html'}               │
+└────────────────────┬────────────────────────────────────────┘
+                     │
+                     ▼
+┌─────────────────────────────────────────────────────────────┐
+│ 6. HttpAdapter processes handler_result                     │
+│    resp.status_code = 200                                   │
+│    resp.set_cookie('auth', 'true')                          │
+│    req.path = '/index.html'                                 │
+└────────────────────┬────────────────────────────────────────┘
+                     │
+                     ▼
+┌─────────────────────────────────────────────────────────────┐
+│ 7. Response.build_response(req)                             │
+│    - status_code is 200, so serve file                      │
+│    - Adds Set-Cookie: auth=true header                      │
+│    - Reads and includes /www/index.html content             │
+│    - Returns complete HTTP response                         │
+└────────────────────┬────────────────────────────────────────┘
+                     │
+                     ▼
+┌─────────────────────────────────────────────────────────────┐
+│ 8. conn.sendall(response)                                   │
+│    HTTP/1.1 200 OK                                          │
+│    Set-Cookie: auth=true                                    │
+│    Content-Type: text/html                                  │
+│    ...                                                      │
+│    <html>...</html>                                         │
+└─────────────────────────────────────────────────────────────┘
+
 ---
 
 ## 🎯 Key Requirements Summary
@@ -201,10 +265,10 @@ curl -v -H "Cookie: token=true" http://127.0.0.1:8000/
 ### Test Concurrent Requests
 ```bash
 # Terminal 1
-curl -v -H "Cookie: auth=true" http://127.0.0.1:8000/ &
+curl -v -H "Cookie: auth=true" http://127.0.0.1:8000/ 
 
 # Terminal 2
-curl -v http://127.0.0.1:8000/ &
+curl -v http://127.0.0.1:8000/ 
 ```
 
 ### Test Malformed Cookies (Should Handle Gracefully)

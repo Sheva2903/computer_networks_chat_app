@@ -41,6 +41,10 @@ PROXY_PASS = {
     "app2.local": ('192.168.56.103', 9002),
 }
 
+#: Counter for round-robin load balancing
+#: Maps hostname to current backend index
+ROUND_ROBIN_COUNTER = {}
+
 
 def forward_request(host, port, request):
     """
@@ -107,13 +111,24 @@ def resolve_routing_policy(hostname, routes):
             proxy_port = '9000'
         elif len(proxy_map) == 1:
             proxy_host, proxy_port = proxy_map[0].split(":", 2)
-        #elif: # apply the policy handling 
-        #   proxy_map
-        #   policy
         else:
-            # Out-of-handle mapped host
-            proxy_host = '127.0.0.1'
-            proxy_port = '9000'
+            # Multiple backends - apply distribution policy
+            if policy == 'round-robin':
+                # Round-robin: rotate through backends sequentially
+                if hostname not in ROUND_ROBIN_COUNTER:
+                    ROUND_ROBIN_COUNTER[hostname] = 0
+                
+                index = ROUND_ROBIN_COUNTER[hostname] % len(proxy_map)
+                proxy_host, proxy_port = proxy_map[index].split(":", 2)
+                
+                # Increment for next request
+                ROUND_ROBIN_COUNTER[hostname] += 1
+                print("[Proxy] Round-robin: selected backend {}/{} -> {}:{}".format(
+                    index + 1, len(proxy_map), proxy_host, proxy_port))
+            else:
+                # Unknown policy - use first backend as fallback
+                print("[Proxy] Unknown policy '{}', using first backend".format(policy))
+                proxy_host, proxy_port = proxy_map[0].split(":", 2)
     else:
         print("[Proxy] resolve route of hostname {} is a singulair to".format(hostname))
         proxy_host, proxy_port = proxy_map.split(":", 2)
@@ -194,13 +209,20 @@ def run_proxy(ip, port, routes):
         print("[Proxy] Listening on IP {} port {}".format(ip,port))
         while True:
             conn, addr = proxy.accept()
-            #
-            #  TODO: implement the step of the client incomping connection
-            #        using multi-thread programming with the
-            #        provided handle_client routine
-            #
+            # Create daemon thread for each client connection
+            # This allows concurrent handling of multiple requests
+            client_thread = threading.Thread(
+                target=handle_client,
+                args=(ip, port, conn, addr, routes),
+                daemon=True
+            )
+            client_thread.start()
     except socket.error as e:
       print("Socket error: {}".format(e))
+    except KeyboardInterrupt:
+      print("\n[Proxy] Server shutting down...")
+    finally:
+      proxy.close()
 
 def create_proxy(ip, port, routes):
     """

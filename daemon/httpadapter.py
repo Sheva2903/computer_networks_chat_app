@@ -142,19 +142,29 @@ class HttpAdapter:
             print("[HttpAdapter] Handler returned: {}".format(handler_result))
 
         # Configure response based on handler result
-        if handler_result and isinstance(handler_result, dict):
-            # Set status code
-            if 'status' in handler_result:
-                resp.status_code = handler_result['status']
+        if handler_result:
+            # If handler returns a raw HTTP response string, send it directly
+            if isinstance(handler_result, str):
+                # print("[HttpAdapter] Handler returned raw HTTP response, sending directly")
+                response = handler_result.encode('utf-8') if isinstance(handler_result, str) else handler_result
+                conn.sendall(response)
+                conn.close()
+                return
             
-            # Set cookies
-            if 'cookies' in handler_result:
-                for key, value in handler_result['cookies'].items():
-                    resp.set_cookie(key, value)
-            
-            # Set content path if provided (for 200 responses)
-            if 'content_path' in handler_result and resp.status_code == 200:
-                req.path = handler_result['content_path']
+            # Otherwise, process as dict (original behavior)
+            if isinstance(handler_result, dict):
+                # Set status code
+                if 'status' in handler_result:
+                    resp.status_code = handler_result['status']
+                
+                # Set cookies
+                if 'cookies' in handler_result:
+                    for key, value in handler_result['cookies'].items():
+                        resp.set_cookie(key, value)
+                
+                # Set content path if provided (for 200 responses)
+                if 'content_path' in handler_result and resp.status_code == 200:
+                    req.path = handler_result['content_path']
 
         # Build response
         response = resp.build_response(req)
@@ -163,81 +173,40 @@ class HttpAdapter:
         conn.sendall(response)
         conn.close()
 
-    @property
-    def extract_cookies(self, req, resp):
-        """
-        Build cookies from the :class:`Request <Request>` headers.
-
-        :param req:(Request) The :class:`Request <Request>` object.
-        :param resp: (Response) The res:class:`Response <Response>` object.
-        :rtype: cookies - A dictionary of cookie key-value pairs.
-        """
-        cookies = {}
-        for header in headers:
-            if header.startswith("Cookie:"):
-                cookie_str = header.split(":", 1)[1].strip()
-                for pair in cookie_str.split(";"):
-                    key, value = pair.strip().split("=")
-                    cookies[key] = value
-        return cookies
-
-    def build_response(self, req, resp):
-        """Builds a :class:`Response <Response>` object 
-
-        :param req: The :class:`Request <Request>` used to generate the response.
-        :param resp: The  response object.
-        :rtype: Response
-        """
-        response = Response()
-
-        # Set encoding.
-        response.encoding = get_encoding_from_headers(response.headers)
-        response.raw = resp
-        response.reason = response.raw.reason
-
-        if isinstance(req.url, bytes):
-            response.url = req.url.decode("utf-8")
-        else:
-            response.url = req.url
-
-        # Add new cookies from the server.
-        response.cookies = extract_cookies(req)
-
-        # Give the Response some context.
-        response.request = req
-        response.connection = self
-
-        return response
-
+    # These methods are placeholders for advanced proxy/connection features
+    
+    # @property
+    # def extract_cookies(self, req, resp):
+    #     """Build cookies from the Request headers."""
+    #     cookies = {}
+    #     for header in headers:
+    #         if header.startswith("Cookie:"):
+    #             cookie_str = header.split(":", 1)[1].strip()
+    #             for pair in cookie_str.split(";"):
+    #                 key, value = pair.strip().split("=")
+    #                 cookies[key] = value
+    #     return cookies
+    
+    # def build_response(self, req, resp):
+    #     """Builds a Response object (advanced version)"""
+    #     response = Response()
+    #     response.encoding = get_encoding_from_headers(response.headers)
+    #     response.raw = resp
+    #     response.reason = response.raw.reason
+    #     if isinstance(req.url, bytes):
+    #         response.url = req.url.decode("utf-8")
+    #     else:
+    #         response.url = req.url
+    #     response.cookies = extract_cookies(req)
+    #     response.request = req
+    #     response.connection = self
+    #     return response
+    
     # def get_connection(self, url, proxies=None):
-        # """Returns a url connection for the given URL. 
-
-        # :param url: The URL to connect to.
-        # :param proxies: (optional) A Requests-style dictionary of proxies used on this request.
-        # :rtype: int
-        # """
-
-        # proxy = select_proxy(url, proxies)
-
-        # if proxy:
-            # proxy = prepend_scheme_if_needed(proxy, "http")
-            # proxy_url = parse_url(proxy)
-            # if not proxy_url.host:
-                # raise InvalidProxyURL(
-                    # "Please check proxy URL. It is malformed "
-                    # "and could be missing the host."
-                # )
-            # proxy_manager = self.proxy_manager_for(proxy)
-            # conn = proxy_manager.connection_from_url(url)
-        # else:
-            # # Only scheme should be lower case
-            # parsed = urlparse(url)
-            # url = parsed.geturl()
-            # conn = self.poolmanager.connection_from_url(url)
-
-        # return conn
-
-
+    #     """Returns a url connection for the given URL."""
+    #     # Commented out - complex proxy connection management
+    #     pass
+    
     def add_headers(self, request):
         """
         Add headers to the request.
@@ -250,24 +219,12 @@ class HttpAdapter:
         """
         pass
 
-    def build_proxy_headers(self, proxy):
-        """Returns a dictionary of the headers to add to any request sent
-        through a proxy. 
-
-        :class:`HttpAdapter <HttpAdapter>`.
-
-        :param proxy: The url of the proxy being used for this request.
-        :rtype: dict
-        """
-        headers = {}
-        #
-        # TODO: build your authentication here
-        #       username, password =...
-        # we provide dummy auth here
-        #
-        username, password = ("user1", "password")
-
-        if username:
-            headers["Proxy-Authorization"] = (username, password)
-
-        return headers
+    
+    # def build_proxy_headers(self, proxy):
+    #     """Returns a dictionary of the headers to add to any request sent
+    #     through a proxy."""
+    #     headers = {}
+    #     username, password = ("user1", "password")  # Dummy auth
+    #     if username:
+    #         headers["Proxy-Authorization"] = (username, password)
+    #     return headers

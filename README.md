@@ -11,6 +11,7 @@ A custom HTTP proxy server and backend framework built from scratch using Python
 - **Static File Serving**: Support for HTML, CSS, images, and more
 - **RESTful Routing**: Flexible request handling with custom route definitions
 - **Multi-threaded**: Concurrent client connection handling
+- **P2P Tracker**: Centralized peer registration and discovery for P2P networks
 
 ## 📋 Requirements
 
@@ -24,6 +25,8 @@ CO3094-weaprous/
 ├── daemon/               # Core server modules
 │   ├── backend.py       # Backend server implementation
 │   ├── proxy.py         # Proxy server implementation
+│   ├── tracker.py       # P2P tracker server
+│   ├── peer.py          # P2P peer client
 │   ├── httpadapter.py   # HTTP request/response handler
 │   ├── request.py       # HTTP request parser
 │   ├── response.py      # HTTP response builder
@@ -42,6 +45,7 @@ CO3094-weaprous/
 ├── cert/                # SSL certificates (optional)
 ├── start_backend.py     # Backend server launcher
 ├── start_proxy.py       # Proxy server launcher
+├── start_tracker.py     # P2P tracker launcher
 └── start_sampleapp.py   # Sample app launcher
 ```
 
@@ -74,6 +78,74 @@ Open your browser and navigate to:
 **Default credentials:**
 - Username: `admin`
 - Password: `password`
+
+## 🌐 P2P Network Setup
+
+The WeApRous framework now includes a centralized tracker for P2P peer registration and discovery.
+
+### 1. Start the Tracker Server
+
+```bash
+python3 start_tracker.py --host 0.0.0.0 --port 8000
+```
+
+### 2. Register Peers Using Python API
+
+```python
+from daemon.peer import PeerClient
+
+client = PeerClient()
+tracker_url = "http://localhost:8000"
+
+# Register this peer
+peer_id = client.register(tracker_url, "192.168.1.100", 9001)
+print("Registered with peer_id:", peer_id)  # Will be "9001"
+
+# Discover other peers
+peers = client.discover_peers(tracker_url, peer_id)
+for peer in peers:
+    print(f"Found peer {peer['peer_id']} at {peer['ip']}:{peer['port']}")
+
+# Connect to a peer
+if peers:
+    socket = client.connect_to_peer(peers[0]['ip'], peers[0]['port'])
+    # Use socket for P2P communication
+    socket.close()
+
+# Unregister when done
+client.unregister(tracker_url, peer_id)
+```
+
+### 3. Test Using curl
+
+```bash
+# Register a peer
+curl -X POST http://localhost:8000/register \
+  -H "Content-Type: application/json" \
+  -d '{"ip": "192.168.1.100", "port": 9001}'
+
+# List all peers
+curl http://localhost:8000/peers
+
+# Get peer count
+curl http://localhost:8000/peers/count
+
+# Unregister a peer
+curl -X DELETE http://localhost:8000/unregister \
+  -H "Content-Type: application/json" \
+  -d '{"peer_id": "9001"}'
+```
+
+### P2P Tracker API Endpoints
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/register` | Register a new peer |
+| GET | `/peers` | List all registered peers |
+| GET | `/peers?exclude={id}` | List peers excluding specific peer |
+| GET | `/peers/count` | Get count of registered peers |
+| GET | `/peer/{id}` | Get specific peer details |
+| DELETE | `/unregister` | Unregister a peer |
 
 ## 🔧 Configuration
 
@@ -139,6 +211,18 @@ curl -v http://127.0.0.1:8000/ \
 - Request forwarding
 - Header manipulation
 
+### P2P Tracker Server
+- Centralized peer registration and discovery
+- Thread-safe peer registry
+- RESTful API for peer management
+- Support for graceful peer unregistration
+
+### Peer Client API
+- Simple Python interface for P2P operations
+- Register/unregister with tracker
+- Discover other peers in the network
+- Establish direct P2P TCP connections
+
 ## 🎓 Educational Purpose
 
 This project is designed for educational purposes as part of the Computer Networks course. It demonstrates:
@@ -149,6 +233,8 @@ This project is designed for educational purposes as part of the Computer Networ
 - Proxy server design patterns
 - Session management
 - RESTful API design
+- P2P network initialization with centralized tracker
+- Peer registration and discovery mechanisms
 
 ## 🤝 Contributing
 

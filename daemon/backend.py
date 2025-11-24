@@ -96,6 +96,8 @@ def run_backend(ip, port, routes):
             client_thread.start()
     except socket.error as e:
       print("Socket error: {}".format(e))
+    except KeyboardInterrupt:
+      print("\n[SampleApp] Server shutting down...")
 
 def create_backend(ip, port, routes={}):
     """

@@ -72,8 +72,6 @@ class Request():
             first_line = lines[0]
             method, path, version = first_line.split()
 
-            # Note: Removed automatic '/' -> '/index.html' rewrite
-
         except Exception:
             return None, None
 
@@ -123,7 +121,9 @@ class Request():
         
         if not routes == {}:
             self.routes = routes
-            self.hook = routes.get((self.method, self.path))
+            # Strip query parameters for route matching
+            path_for_routing = self.path.split('?')[0]
+            self.hook = routes.get((self.method, path_for_routing))
             #
             # self.hook manipulation goes here
             # ...
@@ -133,7 +133,19 @@ class Request():
         
         # Parse POST body if present
         if self.method == 'POST' and body_data:
-            self.body = self.parse_form_body(body_data)
+            content_type = self.headers.get('content-type', '')
+            if 'application/json' in content_type:
+                # Parse as JSON
+                try:
+                    import json
+                    self.body = json.loads(body_data)
+                    print("[Request] Parsed JSON body: {}".format(self.body))
+                except json.JSONDecodeError:
+                    print("[Request] Failed to parse JSON body")
+                    self.body = {}
+            else:
+                # Parse as form data
+                self.body = self.parse_form_body(body_data)
         else:
             self.body = {}
         
@@ -150,31 +162,20 @@ class Request():
 
         return
 
-    def prepare_body(self, data, files, json=None):
-        self.prepare_content_length(self.body)
-        self.body = body
-        #
-        # TODO prepare the request authentication
-        #
-	# self.auth = ...
-        return
-
-
-    def prepare_content_length(self, body):
-        self.headers["Content-Length"] = "0"
-        #
-        # TODO prepare the request authentication
-        #
-	# self.auth = ...
-        return
-
-
-    def prepare_auth(self, auth, url=""):
-        #
-        # TODO prepare the request authentication
-        #
-	# self.auth = ...
-        return
-
+    # These methods are placeholders for future enhancements
+    
+    # def prepare_body(self, data, files, json=None):
+    #     self.prepare_content_length(self.body)
+    #     self.body = body
+    #     return
+    
+    # def prepare_content_length(self, body):
+    #     self.headers["Content-Length"] = "0"
+    #     return
+    
+    # def prepare_auth(self, auth, url=""):
+    #     # For basic auth implementation in future
+    #     return
+    
     def prepare_cookies(self, cookies):
-            self.headers["Cookie"] = cookies
+        self.headers["Cookie"] = cookies

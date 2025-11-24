@@ -58,7 +58,7 @@ def login(body):
     username = body.get('username', '')
     password = body.get('password', '')
     
-    # Validate credentials (hardcoded for Task 1A)
+    # Validate credentials
     if username == 'admin' and password == 'password':
         print("[SampleApp] Login successful for user: {}".format(username))
         # Return success configuration
